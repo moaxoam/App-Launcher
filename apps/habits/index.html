@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#12161c">
+<title>Habit Tracker</title><link rel="stylesheet" href="../../style.css"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="../../icons/habits-192.png">
+<style>
+body{padding:0;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+#top{display:flex;gap:6px;align-items:center;padding:calc(env(safe-area-inset-top) + 8px) 10px 8px}
+#top select{flex:1;min-width:0}
+#top button,.ib{min-width:44px;padding:8px}
+.ib{display:grid;place-items:center;min-height:44px;border-radius:8px;background:#242c37;border:1px solid var(--line)}
+#leg{display:flex;gap:14px;overflow-x:auto;padding:0 12px 2px;font-size:12px;color:var(--mut);white-space:nowrap}
+.lg i{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid var(--mut);margin-right:5px;vertical-align:-2px}
+.hint{font-size:12px;color:var(--mut);padding:0 12px 8px}
+#sc{flex:1;overflow:auto;-webkit-overflow-scrolling:touch}
+table{border-collapse:separate;border-spacing:0;margin:0 auto}
+th,td{padding:0;text-align:center}
+thead th{position:sticky;top:0;z-index:3;background:var(--bg);height:132px;min-width:56px;vertical-align:bottom;border-bottom:1px solid var(--line)}
+th.wk{position:sticky;left:0;z-index:2;background:var(--bg);text-align:left;padding:0 10px;min-width:88px;white-space:nowrap;border-right:1px solid var(--line)}
+thead th.wk{z-index:4}
+tbody th.wk small{display:block;color:var(--mut);font-weight:400;font-size:11px}
+tbody th,tbody td{height:54px;border-bottom:1px solid #1b212a}
+tr.cur th.wk{color:var(--acc);background:var(--panel)}tr.cur td{background:var(--panel)}
+.hb{background:none;border:0;min-height:0;padding:6px 2px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;height:100%;width:100%}
+.hb .nm{writing-mode:vertical-rl;transform:rotate(180deg);max-height:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.hb .no{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#2a323e;font-size:12px}
+.c{position:relative;width:42px;height:42px;min-height:0;border-radius:50%;padding:0;border:2px solid var(--mut);background:transparent;color:var(--mut);font-weight:700;touch-action:manipulation;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.c.nt::after{content:"";position:absolute;top:0;right:0;width:9px;height:9px;border-radius:50%;background:var(--fg);border:2px solid var(--bg)}
+#md{position:fixed;inset:0;z-index:10;display:flex;align-items:flex-end;justify-content:center}
+#md .bd{position:absolute;inset:0;background:rgba(0,0,0,.6)}
+#mc{position:relative;background:var(--panel);width:100%;max-width:560px;max-height:88vh;max-height:88dvh;overflow:auto;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+#mc h2{margin:0 0 4px;font-size:22px}
+#mc input,#mc textarea{width:100%}
+.f{display:block;margin:12px 0 4px;color:var(--mut);font-size:14px}
+.crit{background:var(--bg);border-left:4px solid var(--acc);border-radius:6px;padding:10px 12px;margin:12px 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.chip{border-radius:22px;border:2px solid var(--c);background:transparent}
+.chip.on{background:var(--c);color:#10141a}
+.hl2{display:block;width:100%;text-align:left;margin:4px 0}
+</style></head>
+<body>
+<header id="top">
+ <a class="ib" href="../../index.html" aria-label="Back to apps">←</a>
+ <select id="sh" aria-label="Habit sheet"></select>
+ <button onclick="yr(-1)" aria-label="Previous year">‹</button><b id="yr"></b><button onclick="yr(1)" aria-label="Next year">›</button>
+ <button onclick="jump()">Now</button>
+ <button onclick="settings()" aria-label="Sheet settings">⚙</button>
+ <button id="install" class="pri" hidden>Install</button>
+</header>
+<div id="leg"></div>
+<div class="hint">Tap = achieved · Hold (or right-click) = details · Tap a habit name to edit it</div>
+<div id="sc"><table id="tb"></table></div>
+<div id="md" hidden><div class="bd"></div><div id="mc"></div></div>
+<script>
+const K='habit-tracker-v1',$=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ST=[{k:'a',n:'Achieved',c:'#3ec9a7',g:'✓'},{k:'p',n:'Partially achieved',c:'#f2b84b',g:'½'},{k:'n',n:'Not achieved',c:'#ff5d5d',g:'✕'},{k:'r',n:'Not reported',c:'#8a93a0',g:''},{k:'x',n:'Paused',c:'#7c8cff',g:'II'}];
+const stOf=k=>ST.find(s=>s.k===k)||ST[3];
+const uid=()=>'x'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+const Y=new Date().getFullYear();
+let db=JSON.parse(localStorage.getItem(K)||'null')||{cur:'s1',vy:Y,colors:{},sheets:[{id:'s1',name:'Weekly habits',cells:{},habits:[
+ {id:'h1',name:'Workout',crit:'3 or more workouts this week',part:'1-2 workouts'},
+ {id:'h2',name:'Sleep',crit:'7+ hours on at least 5 nights',part:''},
+ {id:'h3',name:'Read',crit:'20+ minutes on 4 or more days',part:''},
+ {id:'h4',name:'No sugar',crit:'No added sugar except one treat',part:''},
+ {id:'h5',name:'Meditate',crit:'10 minutes on 4 or more days',part:''}]}]};
+const save=()=>localStorage.setItem(K,JSON.stringify(db));
+const col=k=>k==='r'?'#8a93a0':(db.colors[k]||stOf(k).c);
+const S_=()=>db.sheets.find(s=>s.id===db.cur)||db.sheets[0];
+// ISO weeks (Monday start)
+const mon1=y=>{const j=new Date(y,0,4);return new Date(y,0,4-(j.getDay()+6)%7)};
+const weeks=y=>Math.floor(Math.round((new Date(y,11,28)-mon1(y))/864e5)/7)+1;
+const wkStart=w=>{const m=mon1(db.vy);return new Date(m.getFullYear(),m.getMonth(),m.getDate()+(w-1)*7)};
+const dstr=d=>d.toLocaleDateString(undefined,{day:'numeric',month:'short'});
+const range=w=>{const s=wkStart(w);return dstr(s)+' – '+dstr(new Date(s.getFullYear(),s.getMonth(),s.getDate()+6))};
+function curWeek(){const t=new Date(),d=Math.round((new Date(t.getFullYear(),t.getMonth(),t.getDate())-mon1(db.vy))/864e5),w=Math.floor(d/7)+1;return w>=1&&w<=weeks(db.vy)?w:0}
+const cell=(w,h)=>S_().cells[db.vy+'-'+w+'-'+h]||{s:'r',n:''};
+function setCell(w,h,p){const S=S_(),k=db.vy+'-'+w+'-'+h,c=Object.assign({s:'r',n:''},S.cells[k],p);if(c.s==='r'&&!c.n)delete S.cells[k];else S.cells[k]=c;save()}
+
+function cellHTML(w,x,i){const c=cell(w,x.id),s=stOf(c.s),f=c.s!=='r';
+ return `<button class="c${c.n?' nt':''}" data-w="${w}" data-h="${x.id}" aria-label="${esc(x.name)}, week ${w}: ${s.n}" style="${f?`background:${col(c.s)};border-color:${col(c.s)};color:#10141a`:''}">${f?s.g:i+1}</button>`}
+function upd(w,h){const S=S_(),i=S.habits.findIndex(x=>x.id===h),b=document.querySelector(`.c[data-w="${w}"][data-h="${h}"]`);if(b&&i>=0)b.outerHTML=cellHTML(w,S.habits[i],i)}
+function render(keep=true){const S=S_(),sc=$('#sc'),top=sc.scrollTop,cw=curWeek();
+ $('#yr').textContent=db.vy;
+ $('#sh').innerHTML=db.sheets.map(x=>`<option value="${x.id}"${x.id===S.id?' selected':''}>${esc(x.name)}</option>`).join('');
+ $('#leg').innerHTML=ST.map(s=>`<span class="lg"><i style="${s.k==='r'?'':`background:${col(s.k)};border-color:${col(s.k)}`}"></i>${s.n}</span>`).join('');
+ let h=`<thead><tr><th class="wk"></th>${S.habits.map((x,i)=>`<th><button class="hb" data-eh="${x.id}" aria-label="Edit habit ${i+1}: ${esc(x.name)}"><span class="nm">${esc(x.name)}</span><span class="no">${i+1}</span></button></th>`).join('')}</tr></thead><tbody>`;
+ for(let w=1;w<=weeks(db.vy);w++)h+=`<tr id="r${w}"${w===cw?' class="cur"':''}><th class="wk" scope="row">Week ${w}<small>${dstr(wkStart(w))}</small></th>${S.habits.map((x,i)=>`<td>${cellHTML(w,x,i)}</td>`).join('')}</tr>`;
+ $('#tb').innerHTML=h+'</tbody>';if(keep)sc.scrollTop=top}
+function jump(){if(db.vy!==Y){db.vy=Y;save();render(false)}const r=$('#r'+curWeek());if(r)$('#sc').scrollTop=r.offsetTop-$('#sc').clientHeight/3}
+function yr(d){db.vy+=d;save();render(false);$('#sc').scrollTop=0}
+$('#sh').onchange=e=>{db.cur=e.target.value;save();render(false)};
+
+// tap / long-press
+let lp=false,lt;const tb=$('#tb');
+function tap(w,h){setCell(w,h,{s:cell(w,h).s==='a'?'r':'a'});upd(w,h)}
+tb.addEventListener('pointerdown',e=>{const b=e.target.closest('.c');lp=false;clearTimeout(lt);if(!b)return;
+ lt=setTimeout(()=>{lp=true;if(navigator.vibrate)navigator.vibrate(20);details(+b.dataset.w,b.dataset.h)},500)});
+['pointerup','pointercancel','pointerleave'].forEach(t=>tb.addEventListener(t,()=>clearTimeout(lt)));
+tb.addEventListener('contextmenu',e=>{const b=e.target.closest('.c');if(!b)return;e.preventDefault();clearTimeout(lt);if(!lp){lp=true;details(+b.dataset.w,b.dataset.h)}});
+tb.addEventListener('click',e=>{const b=e.target.closest('.c');
+ if(b){if(lp){lp=false;return}tap(+b.dataset.w,b.dataset.h);return}
+ const hb=e.target.closest('[data-eh]');if(hb)editHabit(hb.dataset.eh)});
+
+// modal
+let at=0;
+function openM(h){const m=$('#md');if(m.hidden)at=Date.now();$('#mc').innerHTML=h;m.hidden=false}
+function closeM(){$('#md').hidden=true}
+$('#md .bd').onclick=()=>{if(Date.now()-at>450)closeM()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeM()});
+
+function details(w,hid){const S=S_(),i=S.habits.findIndex(x=>x.id===hid),x=S.habits[i],c=cell(w,hid);if(!x)return;
+ openM(`<h2>${i+1}. ${esc(x.name)}</h2><div class="mut">Week ${w} · ${range(w)} ${db.vy}</div>
+ <div class="crit"><b>Achieved when:</b> ${x.crit?esc(x.crit):'<i class="mut">no criteria set yet</i>'}${x.part?`<br><b>Partial when:</b> ${esc(x.part)}`:''}</div>
+ <div class="chips">${ST.map(s=>`<button class="chip${s.k===c.s?' on':''}" style="--c:${col(s.k)}" onclick="pick(${w},'${hid}','${s.k}')">${s.g?s.g+' ':''}${s.n}</button>`).join('')}</div>
+ <textarea placeholder="Notes for this week (optional)" oninput="note(${w},'${hid}',this.value)">${esc(c.n)}</textarea>
+ <div class="row"><button onclick="editHabit('${hid}')">Edit habit and criteria</button><button class="pri" onclick="closeM()">Done</button></div>`)}
+function pick(w,h,k){setCell(w,h,{s:k});upd(w,h);details(w,h)}
+function note(w,h,v){setCell(w,h,{n:v});upd(w,h)}
+
+function editHabit(hid){const S=S_(),i=S.habits.findIndex(x=>x.id===hid),x=S.habits[i];if(!x)return;
+ openM(`<h2>Habit ${i+1}</h2>
+ <label class="f" for="hn">Name</label><input id="hn" value="${esc(x.name)}">
+ <label class="f" for="hc">Achieved when…</label><textarea id="hc" placeholder="What has to happen in a week for this to count as achieved?">${esc(x.crit)}</textarea>
+ <label class="f" for="hp">Partially achieved when… (optional)</label><textarea id="hp">${esc(x.part)}</textarea>
+ <div class="row"><button onclick="mv('${hid}',-1)">◀ Move left</button><button onclick="mv('${hid}',1)">Move right ▶</button></div>
+ <div class="row"><button class="pri" onclick="saveH('${hid}')">Save</button><button onclick="closeM()">Cancel</button><button class="dng" onclick="delH('${hid}')">Delete habit</button></div>`)}
+function fld(hid){const x=S_().habits.find(h=>h.id===hid);x.name=$('#hn').value.trim()||x.name;x.crit=$('#hc').value.trim();x.part=$('#hp').value.trim()}
+function saveH(hid){fld(hid);save();closeM();render()}
+function mv(hid,d){fld(hid);const a=S_().habits,i=a.findIndex(h=>h.id===hid),j=i+d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];save();render();editHabit(hid)}
+function delH(hid){const S=S_();if(S.habits.length<2){alert('A sheet needs at least one habit.');return}
+ if(!confirm('Delete this habit and all its tracked weeks?'))return;
+ S.habits=S.habits.filter(h=>h.id!==hid);Object.keys(S.cells).forEach(k=>{if(k.endsWith('-'+hid))delete S.cells[k]});save();closeM();render()}
+
+function settings(){const S=S_();
+ openM(`<h2>Sheet settings</h2>
+ <label class="f" for="sn">Sheet name</label><input id="sn" value="${esc(S.name)}" onchange="renS(this.value)">
+ <h3 class="f">Habits on this sheet (tap to edit)</h3>
+ ${S.habits.map((x,i)=>`<button class="hl2" onclick="editHabit('${x.id}')"><b>${i+1}</b> ${esc(x.name)}</button>`).join('')}
+ <div class="row"><input id="nh" placeholder="New habit name" style="flex:1;width:auto"><button class="pri" onclick="addH()">Add</button></div>
+ <h3 class="f">Status colors</h3>
+ <div class="row">${['a','p','n','x'].map(k=>`<label>${stOf(k).n} <input type="color" value="${col(k)}" oninput="setCol('${k}',this.value)" style="width:48px;padding:2px"></label>`).join('')}<button onclick="db.colors={};save();render();settings()">Reset</button></div>
+ <div class="row"><button onclick="newS()">New sheet</button><button class="dng" onclick="delS()">Delete sheet</button></div>
+ <h3 class="f">Backup</h3><p class="mut">Data is stored in this browser only. Export it to move it between devices.</p>
+ <div class="row"><button onclick="exp()">Export</button><button onclick="$('#fi').click()">Import</button><input id="fi" type="file" accept=".json" hidden onchange="imp(this.files[0])"></div>
+ <div class="row"><button class="pri" onclick="closeM()">Done</button></div>`)}
+function renS(v){S_().name=v.trim()||'Sheet';save();render()}
+function addH(){const S=S_(),n=$('#nh').value.trim()||'Habit '+(S.habits.length+1);S.habits.push({id:uid(),name:n,crit:'',part:''});save();render();settings()}
+function setCol(k,v){db.colors[k]=v;save();render()}
+function newS(){const n=prompt('Name for the new sheet?','New habit sheet');if(!n)return;
+ const c=Math.max(1,Math.min(12,+prompt('How many habits to track?','5')||5));
+ const s={id:uid(),name:n.trim(),cells:{},habits:Array.from({length:c},(_,i)=>({id:uid(),name:'Habit '+(i+1),crit:'',part:''}))};
+ db.sheets.push(s);db.cur=s.id;save();render(false);settings()}
+function delS(){if(db.sheets.length<2){alert('You need at least one sheet.');return}
+ if(!confirm('Delete this sheet and everything tracked on it?'))return;
+ db.sheets=db.sheets.filter(s=>s.id!==db.cur);db.cur=db.sheets[0].id;save();closeM();render(false)}
+function exp(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.download='habit-backup.json';a.click()}
+function imp(f){if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.sheets)||!d.sheets.length)throw 0;db=d;db.colors=db.colors||{};db.vy=db.vy||Y;db.cur=db.cur||db.sheets[0].id;save();closeM();render(false)}catch(e){alert('That file is not a habit backup.')}};r.readAsText(f)}
+
+render(false);jump();
+</script><script src="../../pwa.js"></script></body></html>

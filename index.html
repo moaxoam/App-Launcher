@@ -12,7 +12,8 @@
 // To add a new app: put its folder under apps/ and add one line here.
 const APPS=[
  {n:'Workout Tracker',i:'💪',d:'Routines, sets and history',u:'apps/workout/index.html'},
- {n:'Timer',i:'⏱️',d:'Presets, intervals, alarm',u:'apps/timer/index.html'}
+ {n:'Timer',i:'⏱️',d:'Presets, intervals, alarm',u:'apps/timer/index.html'},
+ {n:'Habit Tracker',i:'✅',d:'Weekly habits, all year',u:'apps/habits/index.html'}
 ];
 document.getElementById('g').innerHTML=APPS.map(a=>`<a class="tile" href="${a.u}"><span class="ic">${a.i}</span><b>${a.n}</b><span class="mut">${a.d}</span></a>`).join('');
 </script><script src="pwa.js"></script></body></html>
