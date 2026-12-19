@@ -2,10 +2,10 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#12161c">
-<title>My Apps</title><link rel="stylesheet" href="style.css"></head>
+<title>My Apps</title><link rel="stylesheet" href="style.css"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icons/launcher-192.png"></head>
 <body><div class="wrap">
 <h1>My Apps</h1>
-<p class="mut">Tap an app to open it.</p>
+<p class="mut">Tap an app to open it.</p><div class="row"><button id="install" class="pri" hidden>Install app</button></div>
 <div class="grid" id="g"></div>
 </div>
 <script>
@@ -15,4 +15,4 @@ const APPS=[
  {n:'Timer',i:'⏱️',d:'Presets, intervals, alarm',u:'apps/timer/index.html'}
 ];
 document.getElementById('g').innerHTML=APPS.map(a=>`<a class="tile" href="${a.u}"><span class="ic">${a.i}</span><b>${a.n}</b><span class="mut">${a.d}</span></a>`).join('');
-</script></body></html>
+</script><script src="pwa.js"></script></body></html>

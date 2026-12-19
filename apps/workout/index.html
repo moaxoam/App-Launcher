@@ -2,12 +2,13 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#12161c">
-<title>Workout Tracker</title><link rel="stylesheet" href="../../style.css">
+<title>Workout Tracker</title><link rel="stylesheet" href="../../style.css"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="../../icons/workout-192.png">
 <style>.sp{justify-content:space-between}.set{display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}input.n{width:96px}</style></head>
 <body><div class="wrap">
 <a class="back" href="../../index.html">← Apps</a>
 <div class="row sp"><h1>Workout Tracker</h1><button id="unit" onclick="unit()" title="Switch units"></button></div>
-<div class="row" id="nav"><button id="nr" onclick="go('r')">Routines</button><button id="nh" onclick="go('h')">History</button></div>
+<div class="row" id="nav"><button id="nr" onclick="go('r')">Routines</button><button id="nh" onclick="go('h')">History</button><button id="np" onclick="go('p')">Progress</button></div>
+<div class="row"><button id="install" class="pri" hidden>Install app</button></div>
 <div id="main"></div>
 </div>
 <script>
@@ -17,7 +18,7 @@ let db=JSON.parse(localStorage.getItem(K)||'null')||{unit:'kg',hist:[],routines:
  {id:1,name:'Push',ex:['Bench Press','Overhead Press','Incline Dumbbell Press','Triceps Pushdown']},
  {id:2,name:'Pull',ex:['Deadlift','Pull-ups','Barbell Row','Biceps Curl']},
  {id:3,name:'Legs',ex:['Squat','Romanian Deadlift','Leg Press','Calf Raise']}]};
-let sess=JSON.parse(localStorage.getItem(K+'-s')||'null'),tab='r';
+let sess=JSON.parse(localStorage.getItem(K+'-s')||'null'),tab='r',editId=null,pex='',pm='top';
 const save=()=>{localStorage.setItem(K,JSON.stringify(db));localStorage.setItem(K+'-s',JSON.stringify(sess))};
 const fmt=d=>new Date(d).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
 const vol=e=>e.reduce((a,x)=>a+x.sets.reduce((b,s)=>b+s.w*s.r,0),0);
@@ -40,9 +41,33 @@ function delH(i){if(confirm('Delete this workout from history?')){db.hist.splice
 function exp(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.download='workout-backup.json';a.click()}
 function imp(f){if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.hist||!d.routines)throw 0;db=d;save();render()}catch(e){alert('That file is not a workout backup.')}};r.readAsText(f)}
 
+function editR(id){editId=id;render()}
+function saveR(id){const r=db.routines.find(x=>x.id===id),n=$('#en').value.trim();if(!n)return;r.name=n;r.ex=$('#ee').value.split('\n').map(s=>s.trim()).filter(Boolean);editId=null;save();render()}
+const key=n=>n.trim().toLowerCase();
+function exList(){const m={};db.hist.forEach(h=>h.ex.forEach(e=>{m[key(e.n)]=m[key(e.n)]||e.n}));return m}
+function pts(k){return db.hist.map(h=>{const e=h.ex.find(x=>key(x.n)===k);if(!e||!e.sets.length)return null;
+ return{d:h.date,top:Math.max(...e.sets.map(s=>s.w)),rm:Math.max(...e.sets.map(s=>s.w*(1+s.r/30))),vol:vol([e])}}).filter(Boolean)}
+function chart(a,k){const W=320,H=180,L=42,R=12,T=14,B=26,v=a.map(p=>p[k]),mn=Math.min(...v),mx=Math.max(...v),
+ lo=mn===mx?mn-1:mn-(mx-mn)*.1,hi=mn===mx?mx+1:mx+(mx-mn)*.1,
+ X=i=>a.length>1?L+i*(W-L-R)/(a.length-1):(L+W-R)/2,Y=x=>T+(hi-x)*(H-T-B)/(hi-lo),dg=hi-lo<5?1:0;
+ return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img" aria-label="Progress chart">`
+ +[lo,(lo+hi)/2,hi].map(t=>`<line x1="${L}" x2="${W-R}" y1="${Y(t)}" y2="${Y(t)}" stroke="#2a323e"/><text x="${L-6}" y="${Y(t)+4}" text-anchor="end" font-size="10" fill="#8a93a0">${+t.toFixed(dg)}</text>`).join('')
+ +`<polyline fill="none" stroke="#ff7a1a" stroke-width="2.5" points="${a.map((p,i)=>X(i)+','+Y(p[k])).join(' ')}"/>`
+ +a.map((p,i)=>`<circle cx="${X(i)}" cy="${Y(p[k])}" r="4" fill="#ff7a1a"/>`).join('')
+ +`<text x="${L}" y="${H-6}" font-size="10" fill="#8a93a0">${fmt(a[0].d)}</text>`
+ +(a.length>1?`<text x="${W-R}" y="${H-6}" text-anchor="end" font-size="10" fill="#8a93a0">${fmt(a[a.length-1].d)}</text>`:'')+`</svg>`}
+function progHTML(){const m=exList(),ks=Object.keys(m).sort();
+ if(!ks.length)return '<p class="mut">Finish a workout to see your progress here.</p>';
+ if(!m[pex])pex=ks[0];
+ const a=pts(pex),k=pm,N={top:'Top weight',rm:'Est. 1 rep max',vol:'Volume'},f=a[0][k],l=a[a.length-1][k],best=Math.max(...a.map(p=>p[k])),r=x=>Math.round(x*10)/10,ch=r(l-f);
+ return `<div class="card hl"><div class="row"><select onchange="pex=this.value;render()" aria-label="Exercise">${ks.map(x=>`<option value="${esc(x)}"${x===pex?' selected':''}>${esc(m[x])}</option>`).join('')}</select></div>
+ <div class="row">${Object.keys(N).map(x=>`<button class="${x===k?'pri':''}" onclick="pm='${x}';render()">${N[x]}</button>`).join('')}</div>
+ <div class="mut">${a.length} workout${a.length>1?'s':''} · Latest <b>${r(l)} ${db.unit}</b> · Best <b>${r(best)}</b> · Change <b>${ch>0?'+':''}${ch}</b></div></div>
+ <div class="card">${chart(a,k)}</div>`}
+
 function routHTML(){
- return db.routines.map(r=>`<div class="card hl"><h3>${esc(r.name)}</h3><div class="mut">${r.ex.map(esc).join(', ')||'No exercises'}</div>
- <div class="row"><button class="pri" onclick="startR(${r.id})">Start workout</button><button class="dng" onclick="delR(${r.id})">Delete</button></div></div>`).join('')
+ return db.routines.map(r=>r.id===editId?`<div class="card hl"><h3>Edit routine</h3><div class="row"><input id="en" value="${esc(r.name)}" style="flex:1"></div><textarea id="ee">${esc(r.ex.join('\n'))}</textarea><div class="row"><button class="pri" onclick="saveR(${r.id})">Save changes</button><button onclick="editR(null)">Cancel</button></div></div>`:`<div class="card hl"><h3>${esc(r.name)}</h3><div class="mut">${r.ex.map(esc).join(', ')||'No exercises'}</div>
+ <div class="row"><button class="pri" onclick="startR(${r.id})">Start workout</button><button onclick="editR(${r.id})">Edit</button><button class="dng" onclick="delR(${r.id})">Delete</button></div></div>`).join('')
  +`<div class="card"><button onclick="startR()">Start empty workout</button></div>
  <div class="card"><h3>New routine</h3><div class="row"><input id="rn" placeholder="Routine name" style="flex:1"></div>
  <textarea id="re" placeholder="One exercise per line"></textarea><div class="row"><button class="pri" onclick="addR()">Save routine</button></div></div>`}
@@ -66,7 +91,7 @@ function histHTML(){
  <div class="row"><button onclick="exp()">Export backup</button><label><button onclick="this.nextElementSibling.click()">Import backup</button><input type="file" accept=".json" hidden onchange="imp(this.files[0])"></label></div></div>`}
 
 function render(){$('#unit').textContent=db.unit;$('#nav').hidden=!!sess;
- $('#main').innerHTML=sess?sessHTML():tab==='h'?histHTML():routHTML();
- $('#nr').className=tab==='r'?'pri':'';$('#nh').className=tab==='h'?'pri':''}
+ $('#main').innerHTML=sess?sessHTML():tab==='h'?histHTML():tab==='p'?progHTML():routHTML();
+ $('#nr').className=tab==='r'?'pri':'';$('#nh').className=tab==='h'?'pri':'';$('#np').className=tab==='p'?'pri':''}
 render();
-</script></body></html>
+</script><script src="../../pwa.js"></script></body></html>
