@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#12161c">
+<title>My Apps</title><link rel="stylesheet" href="style.css"></head>
+<body><div class="wrap">
+<h1>My Apps</h1>
+<p class="mut">Tap an app to open it.</p>
+<div class="grid" id="g"></div>
+</div>
+<script>
+// To add a new app: put its folder under apps/ and add one line here.
+const APPS=[
+ {n:'Workout Tracker',i:'💪',d:'Routines, sets and history',u:'apps/workout/index.html'},
+ {n:'Timer',i:'⏱️',d:'Presets, intervals, alarm',u:'apps/timer/index.html'}
+];
+document.getElementById('g').innerHTML=APPS.map(a=>`<a class="tile" href="${a.u}"><span class="ic">${a.i}</span><b>${a.n}</b><span class="mut">${a.d}</span></a>`).join('');
+</script></body></html>

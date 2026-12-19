@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#12161c">
+<title>Timer</title><link rel="stylesheet" href="../../style.css">
+<style>.ring{display:block;margin:12px auto;width:100%;max-width:300px}input[type=number]{width:84px}.c{justify-content:center}</style></head>
+<body><div class="wrap">
+<a class="back" href="../../index.html">← Apps</a>
+<h1>Timer</h1>
+<div class="row"><button id="m1" class="pri" onclick="mode('t')">Timer</button><button id="m2" onclick="mode('i')">Intervals</button></div>
+<svg class="ring" viewBox="0 0 200 200">
+<circle cx="100" cy="100" r="90" fill="none" stroke="#242c37" stroke-width="10"/>
+<circle id="arc" cx="100" cy="100" r="90" fill="none" stroke="#ff7a1a" stroke-width="10" stroke-linecap="round" stroke-dasharray="565.49" stroke-dashoffset="0" transform="rotate(-90 100 100)"/>
+<text id="big" x="100" y="108" text-anchor="middle" font-size="44" font-weight="700" fill="#ecebe6">00:00</text>
+<text id="lbl" x="100" y="134" text-anchor="middle" font-size="12" fill="#8a93a0">Pick a time</text></svg>
+<div class="row c"><button id="pp" onclick="toggle()">Pause</button><button onclick="reset()">Reset</button><button id="stop" class="pri" onclick="stopAlarm()" hidden>Stop alarm</button></div>
+
+<div id="pt" class="card hl"><h3>Quick start</h3><div class="row" id="pre"></div>
+<h3 style="margin-top:14px">Custom</h3><div class="row"><input id="cm" type="number" inputmode="numeric" min="0" placeholder="min"><input id="cs" type="number" inputmode="numeric" min="0" max="59" placeholder="sec"><button class="pri" onclick="custom()">Start</button></div></div>
+
+<div id="pi" class="card hl" hidden><h3>Intervals</h3>
+<div class="row"><label>Work <input id="iw" type="number" inputmode="numeric" value="40"> s</label><label>Rest <input id="ir" type="number" inputmode="numeric" value="20"> s</label><label>Rounds <input id="in" type="number" inputmode="numeric" value="6"></label></div>
+<div class="row"><button class="pri" onclick="inter()">Start intervals</button><button onclick="quick(20,10,8)">Tabata 20/10 ×8</button><button onclick="quick(30,30,10)">30/30 ×10</button></div></div>
+
+<div class="card row"><label>Volume <input id="vol" type="range" min="5" max="100" value="60"></label><button onclick="beep(988,.3)">Test sound</button><label><input id="vib" type="checkbox" checked> Vibrate</label></div>
+<p class="mut">Keep this tab open and the screen on. Phones may delay alarms when the screen is locked.</p>
+</div>
+<script>
+const $=s=>document.querySelector(s),C=565.49;
+let ph=[],ix=0,total=0,left=0,end=0,run=false,tm,ac,al,wl;
+const PRE=[[30,'30 sec'],[60,'1 min'],[90,'1:30'],[120,'2 min'],[180,'3 min'],[300,'5 min'],[600,'10 min'],[900,'15 min'],[1800,'30 min']];
+$('#pre').innerHTML=PRE.map(p=>`<button onclick="start([{l:'Timer',s:${p[0]}}])">${p[1]}</button>`).join('');
+function audio(){ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();return ac}
+function beep(f,d,t){const c=audio(),o=c.createOscillator(),g=c.createGain(),v=$('#vol').value/100,s=c.currentTime+(t||0);
+ o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(.0001,s);g.gain.exponentialRampToValueAtTime(v,s+.02);g.gain.exponentialRampToValueAtTime(.0001,s+d);
+ o.connect(g);g.connect(c.destination);o.start(s);o.stop(s+d+.05)}
+function ring(){[0,.3,.6].forEach(t=>beep(988,.2,t));if($('#vib').checked&&navigator.vibrate)navigator.vibrate([300,150,300,150,300])}
+async function wake(){try{wl=await navigator.wakeLock.request('screen')}catch(e){}}
+function rel(){if(wl){wl.release().catch(()=>{});wl=null}}
+document.addEventListener('visibilitychange',()=>{if(run&&document.visibilityState==='visible')wake()});
+function start(p){stopAlarm();ph=p;ix=0;audio();begin();wake()}
+function begin(){total=left=ph[ix].s*1000;end=Date.now()+left;run=true;clearInterval(tm);tm=setInterval(tick,100);draw()}
+function tick(){left=end-Date.now();if(left<=0){if(ix<ph.length-1){beep(660,.4);ix++;begin();return}finish();return}draw()}
+function finish(){clearInterval(tm);run=false;left=0;draw();ring();al=setInterval(ring,1500);$('#stop').hidden=false;rel()}
+function stopAlarm(){clearInterval(al);al=null;if(navigator.vibrate)navigator.vibrate(0);$('#stop').hidden=true}
+function toggle(){if(!ph.length)return;if(run){run=false;clearInterval(tm);left=end-Date.now()}else if(left>0){end=Date.now()+left;run=true;tm=setInterval(tick,100)}draw()}
+function reset(){stopAlarm();clearInterval(tm);run=false;ph=[];ix=0;left=total=0;rel();draw()}
+function draw(){const s=Math.ceil(Math.max(left,0)/1000),t=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'),p=ph[ix];
+ $('#big').textContent=t;$('#arc').style.strokeDashoffset=total?C*(1-left/total):0;
+ $('#arc').style.stroke=p&&p.l==='Rest'?'#3ec9a7':'#ff7a1a';
+ $('#lbl').textContent=!p?'Pick a time':(!run&&left<=0)?"Time's up!":p.l+(p.r?' - '+p.r:'');
+ $('#pp').textContent=run?'Pause':'Resume';document.title=run?t+' - Timer':'Timer'}
+function custom(){const s=(+$('#cm').value||0)*60+(+$('#cs').value||0);if(s>0)start([{l:'Timer',s}])}
+function inter(){const w=+$('#iw').value||0,r=+$('#ir').value||0,n=+$('#in').value||0,p=[];if(w<1||n<1)return;
+ for(let i=1;i<=n;i++){p.push({l:'Work',s:w,r:`Round ${i}/${n}`});if(r>0&&i<n)p.push({l:'Rest',s:r,r:`Round ${i}/${n}`})}start(p)}
+function quick(w,r,n){$('#iw').value=w;$('#ir').value=r;$('#in').value=n;inter()}
+function mode(m){$('#pt').hidden=m!=='t';$('#pi').hidden=m!=='i';$('#m1').className=m==='t'?'pri':'';$('#m2').className=m==='i'?'pri':''}
+draw();
+</script></body></html>

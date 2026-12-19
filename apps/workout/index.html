@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#12161c">
+<title>Workout Tracker</title><link rel="stylesheet" href="../../style.css">
+<style>.sp{justify-content:space-between}.set{display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}input.n{width:96px}</style></head>
+<body><div class="wrap">
+<a class="back" href="../../index.html">← Apps</a>
+<div class="row sp"><h1>Workout Tracker</h1><button id="unit" onclick="unit()" title="Switch units"></button></div>
+<div class="row" id="nav"><button id="nr" onclick="go('r')">Routines</button><button id="nh" onclick="go('h')">History</button></div>
+<div id="main"></div>
+</div>
+<script>
+const K='workout-tracker-v1',$=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let db=JSON.parse(localStorage.getItem(K)||'null')||{unit:'kg',hist:[],routines:[
+ {id:1,name:'Push',ex:['Bench Press','Overhead Press','Incline Dumbbell Press','Triceps Pushdown']},
+ {id:2,name:'Pull',ex:['Deadlift','Pull-ups','Barbell Row','Biceps Curl']},
+ {id:3,name:'Legs',ex:['Squat','Romanian Deadlift','Leg Press','Calf Raise']}]};
+let sess=JSON.parse(localStorage.getItem(K+'-s')||'null'),tab='r';
+const save=()=>{localStorage.setItem(K,JSON.stringify(db));localStorage.setItem(K+'-s',JSON.stringify(sess))};
+const fmt=d=>new Date(d).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
+const vol=e=>e.reduce((a,x)=>a+x.sets.reduce((b,s)=>b+s.w*s.r,0),0);
+const ss=a=>a.map(s=>`${s.w}×${s.r}`).join(', ');
+function last(n){for(const h of [...db.hist].reverse()){const e=h.ex.find(x=>x.n===n);if(e)return e.sets}return null}
+function go(t){tab=t;render()}
+function unit(){db.unit=db.unit==='kg'?'lb':'kg';save();render()}
+function startR(id){const r=id?db.routines.find(x=>x.id===id):{name:'Quick workout',ex:[]};sess={name:r.name,start:Date.now(),ex:r.ex.map(n=>({n,sets:[]}))};save();render()}
+function addSet(i){const w=$('#w'+i).value,r=$('#r'+i).value;if(!r)return;sess.ex[i].sets.push({w:+w||0,r:+r});save();render()}
+function delSet(i,j){sess.ex[i].sets.splice(j,1);save();render()}
+function addEx(){const n=$('#nx').value.trim();if(!n)return;sess.ex.push({n,sets:[]});save();render()}
+function finish(){const ex=sess.ex.filter(e=>e.sets.length);
+ if(!ex.length){if(!confirm('No sets logged. Discard this workout?'))return}
+ else db.hist.push({date:new Date().toISOString(),name:sess.name,ex,mins:Math.round((Date.now()-sess.start)/60000)});
+ sess=null;tab='h';save();render()}
+function cancel(){if(confirm('Discard this workout?')){sess=null;save();render()}}
+function addR(){const n=$('#rn').value.trim(),ex=$('#re').value.split('\n').map(s=>s.trim()).filter(Boolean);if(!n)return;db.routines.push({id:Date.now(),name:n,ex});save();render()}
+function delR(id){if(confirm('Delete this routine?')){db.routines=db.routines.filter(r=>r.id!==id);save();render()}}
+function delH(i){if(confirm('Delete this workout from history?')){db.hist.splice(i,1);save();render()}}
+function exp(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.download='workout-backup.json';a.click()}
+function imp(f){if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.hist||!d.routines)throw 0;db=d;save();render()}catch(e){alert('That file is not a workout backup.')}};r.readAsText(f)}
+
+function routHTML(){
+ return db.routines.map(r=>`<div class="card hl"><h3>${esc(r.name)}</h3><div class="mut">${r.ex.map(esc).join(', ')||'No exercises'}</div>
+ <div class="row"><button class="pri" onclick="startR(${r.id})">Start workout</button><button class="dng" onclick="delR(${r.id})">Delete</button></div></div>`).join('')
+ +`<div class="card"><button onclick="startR()">Start empty workout</button></div>
+ <div class="card"><h3>New routine</h3><div class="row"><input id="rn" placeholder="Routine name" style="flex:1"></div>
+ <textarea id="re" placeholder="One exercise per line"></textarea><div class="row"><button class="pri" onclick="addR()">Save routine</button></div></div>`}
+
+function sessHTML(){
+ return `<div class="card hl row sp"><b>${esc(sess.name)}</b><a href="../timer/index.html" target="_blank" rel="noopener"><button>Rest timer</button></a></div>`
+ +sess.ex.map((e,i)=>{const l=last(e.n),cur=e.sets.length?e.sets[e.sets.length-1]:(l?l[l.length-1]:{w:'',r:''});
+  return `<div class="card"><h3>${esc(e.n)}</h3>${l?`<div class="mut">Last time: ${ss(l)}</div>`:''}
+  ${e.sets.map((s,j)=>`<div class="set"><span>Set ${j+1}: <b>${s.w} ${db.unit} × ${s.r}</b></span><button class="dng" onclick="delSet(${i},${j})" aria-label="Remove set">✕</button></div>`).join('')}
+  <div class="row"><input class="n" id="w${i}" type="number" inputmode="decimal" placeholder="${db.unit}" value="${cur.w}"><input class="n" id="r${i}" type="number" inputmode="numeric" placeholder="reps" value="${cur.r}"><button class="pri" onclick="addSet(${i})">Add set</button></div></div>`}).join('')
+ +`<div class="card row"><input id="nx" placeholder="Add an exercise" style="flex:1"><button onclick="addEx()">Add</button></div>
+ <div class="row"><button class="pri" onclick="finish()">Finish workout</button><button class="dng" onclick="cancel()">Discard</button></div>`}
+
+function histHTML(){
+ const wk=db.hist.filter(h=>Date.now()-new Date(h.date)<7*864e5).length;
+ return `<div class="card hl">${db.hist.length} workouts logged · ${wk} in the last 7 days</div>`
+ +(db.hist.length?db.hist.map((h,i)=>`<div class="card"><div class="row sp"><b>${esc(h.name)}</b><span class="mut">${fmt(h.date)}${h.mins?' · '+h.mins+' min':''}</span></div>
+  ${h.ex.map(e=>`<div><b>${esc(e.n)}</b> <span class="mut">${ss(e.sets)}</span></div>`).join('')}
+  <div class="row sp"><span class="mut">Volume: ${Math.round(vol(h.ex))} ${db.unit}</span><button class="dng" onclick="delH(${i})">Delete</button></div></div>`).reverse().join(''):'<p class="mut">No workouts yet. Start one from Routines.</p>')
+ +`<div class="card"><h3>Backup</h3><p class="mut">Data is saved in this browser only. Export it to move it to another device.</p>
+ <div class="row"><button onclick="exp()">Export backup</button><label><button onclick="this.nextElementSibling.click()">Import backup</button><input type="file" accept=".json" hidden onchange="imp(this.files[0])"></label></div></div>`}
+
+function render(){$('#unit').textContent=db.unit;$('#nav').hidden=!!sess;
+ $('#main').innerHTML=sess?sessHTML():tab==='h'?histHTML():routHTML();
+ $('#nr').className=tab==='r'?'pri':'';$('#nh').className=tab==='h'?'pri':''}
+render();
+</script></body></html>
