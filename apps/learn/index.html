@@ -29,6 +29,7 @@ label{display:block;margin:8px 0}select{font:inherit;width:100%;padding:10px;bor
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--sf);border-top:1px solid var(--ln);padding-bottom:env(safe-area-inset-bottom)}
 nav button{flex:1;border:0;border-radius:0;background:none;color:var(--mu);padding:12px 2px;font-size:.85rem}nav button.on{color:var(--ac);font-weight:700}
 :focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.gr{border-color:var(--ok)!important;background:color-mix(in srgb,var(--ok) 16%,var(--sf))!important}
 </style></head><body>
 <header><a href="#" onclick="back();return false">‹ Back</a><b>Learn</b></header>
 <main id="m"></main>
@@ -94,11 +95,11 @@ function svS(sk){const v=f=>{const x=document.getElementById(`s_${f}_${sk}`).val
  if(!sk)P.set={ret:r.ret??90,nw:r.nw??5,cap:r.cap??30};else{Object.keys(r).forEach(k=>r[k]==null&&delete r[k]);Object.keys(r).length?P.cset[sk]=r:delete P.cset[sk]}saveP();refresh()}
 const rsS=sk=>{delete P.cset[sk];saveP();refresh()};
 // ---- menus, back, course progress
-let UP=null,LITE=false;const OPEN={};
+let UP=null,LITE=false;const OPEN={},isO=k=>OPEN[k]!==false;
 const menu=h=>`<details class=hm><summary aria-label="Menu">☰</summary><div class=hmc>${h}</div></details>`;
 function back(){if(UP===refresh)return UP();if(cur)return stop();if(tab=='learn'&&UP)return UP();location.href='../../'}
 const pg=pid=>to(()=>{UP=()=>oc(pid);vProgress(pid)}),lite=()=>{LITE=!LITE;refresh()};
-function allM(pid){const ks=mods(pid).map(m=>pid+'/'+m.id),any=ks.some(k=>OPEN[k]);ks.forEach(k=>OPEN[k]=!any);refresh()}
+function allM(pid){const ks=mods(pid).map(m=>pid+'/'+m.id),any=ks.some(isO);ks.forEach(k=>OPEN[k]=!any);refresh()}
 // ---- Learn: courses
 function cstats(pid){const qs=Object.values(Q).filter(q=>q.pid==pid),t=now(),live=qs.filter(q=>!isSusp(q)&&P.cards[q.key]);
  return{qs,st:qs.reduce((a,q)=>(a[stage(P.cards[q.key])]++,a),[0,0,0,0,0]),pct:qs.length?Math.round(qs.reduce((s,q)=>s+stage(P.cards[q.key]),0)/qs.length*25):0,due:live.filter(q=>P.cards[q.key].due<=t).length,nxt:Math.min(...live.map(q=>P.cards[q.key].due)),li:PK[pid].concepts.filter(c=>P.intro[pid+'/'+c.id]).length}}
@@ -116,15 +117,15 @@ function newG(){const n=prompt('Group name');if(n&&n.trim()){if(!P.groups.includ
 function setG(pid,v){if(v=='+new'){const n=prompt('New group name');if(!n||!n.trim())return refresh();v=n.trim();if(!P.groups.includes(v))P.groups.push(v)}P.meta[pid]={...P.meta[pid],g:v};saveP();refresh()}
 function ren(pid){const v=prompt('Course name',nm(pid));if(v&&v.trim()){P.meta[pid]={...P.meta[pid],name:v.trim()};saveP();refresh()}}
 function bkC(pid){const k=x=>x.split(':').pop().split('/')[0]==pid,f=o=>Object.fromEntries(Object.entries(o).filter(([x])=>k(x)));dl({learnProgress:1,pid,P:{intro:f(P.intro),cards:f(P.cards),notes:f(P.notes),susp:f(P.susp),cset:f(P.cset),meta:f(P.meta),log:P.log.filter(l=>k(l.q))}},pid+'-progress.json')}
-function vCourse(pid){view.learn=()=>vCourse(pid);UP=()=>to(vLearn);const p=PK[pid],s=cstats(pid),m0=P.meta[pid]||{},ks=mods(pid).map(m=>pid+'/'+m.id),any=ks.some(k=>OPEN[k]);let nx=null;
+function vCourse(pid){view.learn=()=>vCourse(pid);UP=()=>to(vLearn);const p=PK[pid],s=cstats(pid),m0=P.meta[pid]||{},ks=mods(pid).map(m=>pid+'/'+m.id),any=ks.some(isO);let nx=null;
  mods(pid).forEach(m=>p.concepts.filter(c=>c.moduleId==m.id).forEach(c=>{if(!nx&&!P.intro[pid+'/'+c.id])nx=pid+'/'+c.id}));
  const cm=`<button onclick="launch('practice','${pid}')">Practice</button><button onclick="susp('p:${pid}')">${P.susp['p:'+pid]?'Resume':'Pause'} course</button><button onclick="ren('${pid}')">Rename</button><button onclick="exp('${pid}')">Export package</button><button onclick="bkC('${pid}')">Back up progress</button><button onclick="edit('m','${pid}',null)">Add module</button><label>Group<select onchange="setG('${pid}',this.value)"><option value="">None</option>${P.groups.map(g=>`<option ${m0.g==g?'selected':''}>${E(g)}</option>`).join('')}<option value="+new">New group…</option></select></label>${nb('p:'+pid,'Rating and review')}<details><summary>Review settings${P.cset[pid]?' (custom)':''}</summary>${setBox(pid)}</details><button onclick="del('${pid}')">Delete course</button>`;
  let h=`<div class=row style="justify-content:space-between;align-items:flex-start"><h2>${E(nm(pid))} ${stars((P.notes['p:'+pid]||{}).r)}${P.susp['p:'+pid]?'<span class=tag>paused</span>':''}</h2>${menu(cm)}</div>${p.package.description?`<p class=mu>${E(p.package.description)}</p>`:''}<div class=card><p><b>${s.pct}%</b> mastery · ${s.li}/${p.concepts.length} concepts learned · ${s.qs.length} questions · ${s.due} due now${isFinite(s.nxt)?` · next review ${s.nxt>now()?'in '+fd(s.nxt-now()):'now'}`:''}</p><div class=bar><i style="width:${s.pct}%"></i></div><p class=mu>${SN.map((n,i)=>n+' '+s.st[i]).join(' · ')}</p>${nx?`<p><button class=p onclick="ok('${nx}')">Continue learning: ${E(C[nx].name)}</button></p>`:''}<div class=row><button class=p onclick="launch('review','${pid}')">Review</button><button onclick="pg('${pid}')">Progress</button></div></div><div class=row style="margin-bottom:8px"><button onclick="allM('${pid}')">${any?'Collapse all':'Expand all'}</button><button onclick="lite()">${LITE?'Show module details':'Concepts only'}</button></div>`;
  mods(pid).forEach(m=>{const mk=pid+'/'+m.id,cs=p.concepts.filter(c=>c.moduleId==m.id),qs=s.qs.filter(q=>modOf(q)==m.id),pc=qs.length?Math.round(qs.reduce((a,q)=>a+stage(P.cards[q.key]),0)/qs.length*25):0;
-  const mm=`<button onclick="launch('review','${mk}')">Review</button><button onclick="launch('practice','${mk}')">Practice</button><button onclick="susp('m:${mk}')">${P.susp['m:'+mk]?'Resume':'Pause'} module</button><button onclick="edit('c','${pid}',null,{moduleId:'${m.id}'})">Add concept</button><button onclick="edit('m','${pid}','${m.id}')">Edit module</button>${nb('m:'+mk)}<details><summary>Review settings${P.cset[mk]?' (custom)':''}</summary>${setBox(mk)}</details>`;
-  h+=`<div class="card mod" id="mod_${m.id}"><details ${OPEN[mk]?'open':''} ontoggle="OPEN['${mk}']=this.open"><summary><b>${E(m.title)}</b>${P.susp['m:'+mk]?'<span class=tag>paused</span>':''}</summary>`
+  const done=cs.length&&cs.every(c=>P.intro[pid+'/'+c.id]);const mm=`<button onclick="launch('review','${mk}')">Review</button><button onclick="launch('practice','${mk}')">Practice</button><button onclick="susp('m:${mk}')">${P.susp['m:'+mk]?'Resume':'Pause'} module</button><button onclick="edit('c','${pid}',null,{moduleId:'${m.id}'})">Add concept</button><button onclick="edit('m','${pid}','${m.id}')">Edit module</button>${nb('m:'+mk)}<details><summary>Review settings${P.cset[mk]?' (custom)':''}</summary>${setBox(mk)}</details>`;
+  h+=`<div class="card mod${done?' gr':''}" id="mod_${m.id}"><details ${isO(mk)?'open':''} ontoggle="OPEN['${mk}']=this.open"><summary><b>${E(m.title)}</b>${P.susp['m:'+mk]?'<span class=tag>paused</span>':''}</summary>`
   +(LITE?'':`<p class=mu>${stars((P.notes['m:'+mk]||{}).r)} ${m.summary?E(m.summary)+'<br>':''}${cs.length} concepts · ${qs.length} questions · ${pc}% mastery · ${qs.filter(q=>P.cards[q.key]&&P.cards[q.key].due<=now()&&!isSusp(q)).length} due</p><div class=bar style="margin-bottom:8px"><i style="width:${pc}%"></i></div>`)
-  +cs.map(c=>{const k=pid+'/'+c.id;return`<button class=opt onclick="ok('${k}')">${P.intro[k]?'✓ ':''}${E(c.name)}<span class=tag>${SN[cst(k)]}</span>${P.susp['c:'+k]?'<span class=tag>paused</span>':''}</button>`}).join('')+`</details>${menu(mm)}</div>`});
+  +cs.map(c=>{const k=pid+'/'+c.id;return`<button class="opt${P.intro[k]?' gr':''}" onclick="ok('${k}')">${P.intro[k]?'✓ ':''}${E(c.name)}<span class=tag>${SN[cst(k)]}</span>${P.susp['c:'+k]?'<span class=tag>paused</span>':''}</button>`}).join('')+`</details>${menu(mm)}</div>`});
  $('#m').innerHTML=h}
 function vConcept(k){view.learn=()=>vConcept(k);const c=C[k],pid=c.pid,md=PK[pid].modules.find(m=>m.id==c.moduleId)||{},sec=(t,x)=>x?`<h3>${t}</h3><p class=serif>${E(x)}</p>`:'',qs=(QC[k]||[]).map(x=>Q[x]);UP=()=>oc(pid,md.id);
  const rel=(c.relations||[]).map(r=>{const t=C[pid+'/'+r.targetId];return t?`<li>${E(r.type)}: <a href="#" onclick="ok('${t.key}');return false">${E(t.name)}</a></li>`:''}).join('');
