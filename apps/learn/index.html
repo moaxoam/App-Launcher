@@ -22,14 +22,14 @@ div.opt{border:1px solid var(--ln);border-radius:8px;padding:10px 14px}
 .bar{height:8px;background:var(--ln);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ac)}
 .serif{font-family:Georgia,serif;line-height:1.65}.tag{font-size:.8em;border:1px solid var(--ln);border-radius:20px;padding:1px 8px;color:var(--mu);margin-left:6px}
 input[type=text],input[type=number],textarea{font:inherit;width:100%;padding:10px;border:1px solid var(--ln);border-radius:8px;background:var(--sf);color:var(--ink);margin:6px 0}
-label{display:block;margin:8px 0}a{color:var(--ac)}
+label{display:block;margin:8px 0}select{font:inherit;width:100%;padding:10px;border:1px solid var(--ln);border-radius:8px;background:var(--sf);color:var(--ink);margin:6px 0}summary{cursor:pointer;min-height:32px}a{color:var(--ac)}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--sf);border-top:1px solid var(--ln);padding-bottom:env(safe-area-inset-bottom)}
 nav button{flex:1;border:0;border-radius:0;background:none;color:var(--mu);padding:12px 2px;font-size:.85rem}nav button.on{color:var(--ac);font-weight:700}
 :focus-visible{outline:2px solid var(--ac);outline-offset:2px}
 </style></head><body>
 <header><a href="../../">‹ Apps</a><b>Learn</b></header>
 <main id="m"></main>
-<nav><button data-t="learn" onclick="go('learn')">Learn</button><button data-t="review" onclick="go('review')">Review</button><button data-t="practice" onclick="go('practice')">Practice</button><button data-t="progress" onclick="go('progress')">Progress</button><button data-t="library" onclick="go('library')">Library</button></nav>
+<nav><button data-t="learn" onclick="go('learn')">Learn</button><button data-t="review" onclick="go('review')">Review</button><button data-t="practice" onclick="go('practice')">Practice</button><button data-t="progress" onclick="go('progress')">Progress</button></nav>
 <script>
 const $=s=>document.querySelector(s),E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const DAY=864e5,now=()=>Date.now(),sod=()=>{const d=new Date();d.setHours(0,0,0,0);return+d},cl=(x,a,b)=>Math.min(b,Math.max(a,x)),eq=(a,b)=>JSON.stringify(a)==JSON.stringify(b);
@@ -39,7 +39,7 @@ const SN=['New','Learning','Developing','Established','Mastered'],LV=['recall','
 const DB={db:null,open(){return this.db||(this.db=new Promise((ok,no)=>{const r=indexedDB.open('learn',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}))},
 async get(k,d){const db=await this.open();return new Promise(ok=>{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>ok(q.result??d);q.onerror=()=>ok(d)})},
 async set(k,v){const db=await this.open();return new Promise((ok,no)=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=ok;t.onerror=()=>no(t.error)})}};
-const DEF={intro:{},cards:{},log:[],set:{ret:90,nw:5,cap:30}};
+const DEF={intro:{},cards:{},log:[],set:{ret:90,nw:5,cap:30},notes:{},susp:{},cset:{},meta:{},groups:[]};
 let PK={},P=structuredClone(DEF),C={},Q={},QC={},tab='review',cur=null,pending=null;
 const saveP=()=>DB.set('progress',P),saveC=()=>DB.set('content',PK);
 async function load(){PK=await DB.get('content',{});P=Object.assign(structuredClone(DEF),await DB.get('progress',{}));P.set=Object.assign({},DEF.set,P.set);index()}
@@ -58,51 +58,111 @@ const grade=(ok,conf)=>!ok?1:conf===0?2:conf===2?4:3;
 const stage=c=>!c?0:(c.reps<2||c.s<3)?1:c.s<14?2:(c.s<45||c.reps<4)?3:4;
 const cst=k=>{const a=QC[k]||[];return a.length?Math.floor(a.reduce((s,q)=>s+stage(P.cards[q]),0)/a.length):0};
 const rr=(q,t)=>{const c=P.cards[q.key];return ret((t-c.last)/DAY,c.s)};
-const act=()=>Object.values(Q).filter(q=>q.ck.some(k=>P.intro[k]));
-function queue(){const t=now(),a=act(),due=a.filter(q=>P.cards[q.key]&&P.cards[q.key].due<=t).sort((x,y)=>rr(x,t)-rr(y,t));
- const d=P.log.filter(l=>l.t>=sod()&&l.sc),left=Math.max(0,P.set.cap-d.length),dl=due.slice(0,left);
- const room=Math.max(0,Math.min(P.set.nw-d.filter(l=>l.nw).length,left-dl.length));
- return{due:dl,all:due.length,nw:a.filter(q=>!P.cards[q.key]).sort((x,y)=>x.difficulty-y.difficulty).slice(0,room)}}
-// ---- navigation
-function go(t){if(t)tab=t;cur=null;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==tab));({learn:vLearn,review:vReview,practice:vPractice,progress:vProgress,library:vLibrary})[tab]();scrollTo(0,0)}
-const EMPTY='<h2>Nothing here yet</h2><p class=mu>Import a learning package in the Library to get started.</p><button class=p onclick="go(\'library\')">Open Library</button>';
-// ---- Learn
-function vLearn(){if(!Object.keys(PK).length)return $('#m').innerHTML=EMPTY;let nx=null,b='';
- for(const[pid,p]of Object.entries(PK)){b+=`<h3>${E(p.package.title)}</h3>`;
-  [...p.modules].sort((x,y)=>(x.order||0)-(y.order||0)).forEach(m=>{b+=`<div class=card><b>${E(m.title)}</b>${m.summary?`<p class=mu>${E(m.summary)}</p>`:''}`;
-   p.concepts.filter(c=>c.moduleId==m.id).forEach(c=>{const k=pid+'/'+c.id;if(!nx&&!P.intro[k])nx=k;b+=`<button class=opt onclick="vConcept('${k}')">${P.intro[k]?'✓ ':''}${E(c.name)}<span class=tag>${SN[cst(k)]}</span></button>`});b+='</div>'})}
- $('#m').innerHTML='<h2>Learn</h2>'+(nx?`<p><button class=p onclick="vConcept('${nx}')">Next: ${E(C[nx].name)}</button></p>`:'')+b}
-function vConcept(k){const c=C[k],sec=(t,x)=>x?`<h3>${t}</h3><p class=serif>${E(x)}</p>`:'';
- const rel=(c.relations||[]).map(r=>{const t=C[c.pid+'/'+r.targetId];return t?`<li>${E(r.type)}: <a href="#" onclick="vConcept('${t.key}');return false">${E(t.name)}</a></li>`:''}).join('');
- const n=(QC[k]||[]).length;
- $('#m').innerHTML=`<p><button onclick="go('learn')">‹ Back</button></p><h2>${E(c.name)}${c.status&&c.status!='established'?`<span class=tag>${E(c.status)}</span>`:''}</h2><p class=serif><b>${E(c.definition)}</b></p>${sec('Explanation',c.explanation)}${sec('Why it matters',c.whyItMatters)}${sec('Example',c.example)}${sec('Real-world use',c.application)}${sec('Analogy',c.analogy)}`
+const modOf=q=>C[q.ck[0]].moduleId,nm=pid=>(P.meta[pid]||{}).name||PK[pid].package.title,mods=pid=>[...PK[pid].modules].sort((x,y)=>(x.order||0)-(y.order||0));
+const isSusp=q=>P.susp['q:'+q.key]||P.susp['p:'+q.pid]||P.susp['m:'+q.pid+'/'+modOf(q)]||q.ck.some(k=>P.susp['c:'+k]);
+const act=()=>Object.values(Q).filter(q=>q.ck.some(k=>P.intro[k])&&!isSusp(q));
+const inSc=(q,s)=>!s||q.pid==s||q.pid+'/'+modOf(q)==s;
+const cfg=q=>{const mk=q.pid+'/'+modOf(q),m=P.cset[mk]||{},c=P.cset[q.pid]||{},g=P.set;return{k:P.cset[mk]?mk:P.cset[q.pid]?q.pid:'',ret:m.ret??c.ret??g.ret,nw:m.nw??c.nw??g.nw,cap:m.cap??c.cap??g.cap}};
+const fd=ms=>{const m=Math.abs(ms)/6e4;if(m<60)return Math.max(1,Math.round(m))+' min';const h=m/60;if(h<24)return Math.round(h)+' h';const d=h/24;return d<30?Math.round(d)+' d':d<365?Math.round(d/30)+' mo':(d/365).toFixed(1)+' y'};
+const stat=q=>{const c=P.cards[q.key];return(isSusp(q)?'Suspended · ':'')+(c?`${SN[stage(c)]} · last reviewed ${fd(now()-c.last)} ago · ${c.due>now()?'next in '+fd(c.due-now()):'due now'} · ${c.reps} reviews, ${c.lapses} lapses`:'Not reviewed yet')};
+const sch=q=>{const c=P.cards[q.key];return!c||c.due<=now()},nxt=(q,g)=>fd(sched(P.cards[q.key],g,now(),cfg(q).ret/100).due-now());
+const pvt=(q,i)=>sch(q)?nxt(q,grade(1,i)):'–',pvw=q=>sch(q)?`If wrong: next review in ${nxt(q,1)}.`:'Not due yet, so this answer will not change its schedule.';
+const stars=n=>n?'★'.repeat(n)+'☆'.repeat(5-n):'';
+function queue(s){const t=now(),a=act().filter(q=>inSc(q,s)),g={},R={due:[],nw:[],all:0};a.forEach(q=>{const c=cfg(q);(g[c.k]=g[c.k]||{c,a:[]}).a.push(q)});
+ for(const k in g){const{c,a:A}=g[k],d=P.log.filter(l=>l.t>=sod()&&l.sc&&Q[l.q]&&cfg(Q[l.q]).k==k),left=Math.max(0,c.cap-d.length);
+  const du=A.filter(q=>P.cards[q.key]&&P.cards[q.key].due<=t).sort((x,y)=>rr(x,t)-rr(y,t)),dl=du.slice(0,left);R.all+=du.length;
+  const room=Math.max(0,Math.min(c.nw-d.filter(l=>l.nw).length,left-dl.length));
+  R.due.push(...dl);R.nw.push(...A.filter(q=>!P.cards[q.key]).sort((x,y)=>x.difficulty-y.difficulty).slice(0,room))}
+ return R}
+// ---- navigation: each tab remembers where you were
+const view={learn:()=>vLearn(),review:()=>vReview(),practice:()=>vPractice(),progress:()=>vProgress()},SES={},SC={review:'',practice:''};let LQ='';
+function go(t){if(cur)SES[tab]=cur;if(t)tab=t;cur=SES[tab]||null;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==tab));cur?drawQ():view[tab]();scrollTo(0,0)}
+const refresh=()=>cur?drawQ():view[tab](),to=f=>{view.learn=f;go('learn')},ok=k=>to(()=>vConcept(k)),stop=()=>{cur=null;SES[tab]=null;go()};
+const oc=(pid,mid)=>{to(()=>vCourse(pid));if(mid)setTimeout(()=>{const e=document.getElementById('mod_'+mid);e&&e.scrollIntoView()},30)};
+const launch=(t,s)=>{SES[t]=null;SC[t]=s;go(t);if(t=='review')startRev()};
+const EMPTY='<h2>Nothing here yet</h2><p class=mu>Import a learning package in the Learn tab to get started.</p><button class=p onclick="go(\'learn\')">Open Learn</button>';
+const susp=k=>{P.susp[k]?delete P.susp[k]:P.susp[k]=1;saveP();refresh()},suspQ=()=>{P.susp['q:'+cur.q.key]=1;saveP();cur.i++;ask()};
+const nb=k=>{const n=P.notes[k]||{};return`<details><summary>Rating and notes${n.r?' · '+stars(n.r):''}${n.t?' · note saved':''}</summary><div class=row style="margin:8px 0">${[1,2,3,4,5].map(i=>`<button class="${n.r==i?'sel':''}" onclick="note('${k}',${i})">${i}★</button>`).join('')}</div><textarea id="n_${k}" rows=3 placeholder="Notes or review">${E(n.t||'')}</textarea><button onclick="note('${k}')">Save</button></details>`};
+function note(k,r){const el=document.getElementById('n_'+k),o=P.notes[k]||{};P.notes[k]={r:r??o.r,t:el?el.value:o.t};saveP();refresh()}
+function setBox(sk){const o=sk?(P.cset[sk]||{}):P.set,inh=f=>sk?((sk.includes('/')&&(P.cset[sk.split('/')[0]]||{})[f])??P.set[f]):'',i=(f,l,a,b)=>`<label>${l}<input type=number id="s_${f}_${sk}" min=${a} max=${b} value="${o[f]??''}" placeholder="${inh(f)}"></label>`;
+ return(sk?'<p class=mu>Leave a field empty to inherit it.</p>':'')+i('ret','Retention target (%)',70,97)+i('nw','New items per day',0,50)+i('cap','Daily item limit',5,200)+`<div class=row><button onclick="svS('${sk}')">Save</button>${sk?`<button onclick="rsS('${sk}')">Use inherited</button>`:''}</div>`}
+function svS(sk){const v=f=>{const x=document.getElementById(`s_${f}_${sk}`).value;return x===''?undefined:+x},r={ret:v('ret'),nw:v('nw'),cap:v('cap')};
+ if(r.ret!=null)r.ret=cl(r.ret,70,97);if(r.nw!=null)r.nw=cl(r.nw,0,50);if(r.cap!=null)r.cap=cl(r.cap,5,200);
+ if(!sk)P.set={ret:r.ret??90,nw:r.nw??5,cap:r.cap??30};else{Object.keys(r).forEach(k=>r[k]==null&&delete r[k]);Object.keys(r).length?P.cset[sk]=r:delete P.cset[sk]}saveP();refresh()}
+const rsS=sk=>{delete P.cset[sk];saveP();refresh()};
+// ---- Learn: courses
+function cstats(pid){const qs=Object.values(Q).filter(q=>q.pid==pid),t=now(),live=qs.filter(q=>!isSusp(q)&&P.cards[q.key]);
+ return{qs,st:qs.reduce((a,q)=>(a[stage(P.cards[q.key])]++,a),[0,0,0,0,0]),pct:qs.length?Math.round(qs.reduce((s,q)=>s+stage(P.cards[q.key]),0)/qs.length*25):0,due:live.filter(q=>P.cards[q.key].due<=t).length,nxt:Math.min(...live.map(q=>P.cards[q.key].due)),li:PK[pid].concepts.filter(c=>P.intro[pid+'/'+c.id]).length}}
+const IMP='<p class=mu>Choose a .json file or paste it below. Nothing changes until you confirm. Importing a package with an existing id adds and updates items and keeps your progress.</p><input type=file id=f accept=".json,application/json"><textarea id=t rows=4 placeholder="…or paste JSON here"></textarea><button class=p onclick="prev()">Preview</button><div id=pv></div>';
+const ABOUT=`<p class=mu>How this app teaches:</p><ul class=mu><li><b>Active recall:</b> you answer before seeing the explanation; short-answer questions make you produce the answer.</li><li><b>Spaced repetition:</b> FSRS schedules each question shortly before you would probably forget it, aiming at your retention target.</li><li><b>Interleaving:</b> reviews and mixed quizzes shuffle concepts and courses.</li><li><b>Elaboration:</b> concept pages give examples, analogies, applications and misconceptions; short answers ask you to explain in your own words.</li><li><b>Immediate feedback:</b> every answer comes with an explanation and, for wrong choices, the likely misconception.</li><li><b>Desirable difficulty:</b> recall is effortful on purpose, and mixed quizzes rise in difficulty.</li><li><b>Metacognition:</b> your confidence is compared with correctness in Progress, and confident mistakes are flagged.</li><li><b>Procedural skill:</b> ordering and numeric questions practise steps and calculations.</li><li><b>Transfer:</b> application and analysis questions use new situations.</li></ul><p class=mu>Mastery stages: New, Learning, Developing, Established, Mastered. One correct answer never counts as mastery.</p>`;
+function vLearn(){view.learn=vLearn;
+ $('#m').innerHTML=`<h2>Courses</h2><input type=text id=sq placeholder="Search courses" value="${E(LQ)}" oninput="LQ=this.value;rCl()"><div id=cl></div><div class=row style="margin-bottom:12px"><button onclick="newG()">New group</button></div><details class=card><summary><b>Import a course package</b></summary>${IMP}</details><details class=card><summary><b>Default review settings</b></summary>${setBox('')}</details><details class=card><summary><b>About this app</b></summary>${ABOUT}</details><details class=card><summary><b>Backup and export</b></summary><p class=mu>Progress, notes and ratings are stored in this browser only.</p><div class=row><button onclick="dl({learnProgress:1,P},'learn-progress.json')">Back up all progress</button>${Object.keys(PK).length?'<button onclick="exp(\'*\')">Export whole library</button>':''}</div><label>Restore progress<input type=file id=rp accept=".json" onchange="rp()"></label></details>`;rCl()}
+function rCl(){const q=LQ.toLowerCase(),ids=Object.keys(PK).filter(pid=>!q||[nm(pid),PK[pid].package.description,(P.meta[pid]||{}).g,...PK[pid].concepts.map(c=>c.name)].join(' ').toLowerCase().includes(q));let h='';
+ if(!Object.keys(PK).length)return $('#cl').innerHTML='<p class=mu>No courses yet. Import a package below.</p>';
+ ['',...P.groups].forEach(g=>{const l=ids.filter(pid=>((P.meta[pid]||{}).g||'')==g);if(!l.length)return;h+=g?`<h3>${E(g)}</h3>`:P.groups.length?'<h3>Ungrouped</h3>':'';
+  l.forEach(pid=>{const s=cstats(pid),p=PK[pid];h+=`<button class="opt card" onclick="oc('${pid}')"><b>${E(nm(pid))}</b> ${stars((P.notes['p:'+pid]||{}).r)}<br><span class=mu>${p.modules.length} modules · ${p.concepts.length} concepts · ${s.qs.length} questions</span><div class=bar style="margin:8px 0 4px"><i style="width:${s.pct}%"></i></div><span class=mu>${s.pct}% mastery · ${s.li}/${p.concepts.length} concepts learned · ${s.due} due${P.susp['p:'+pid]?' · paused':''}</span></button>`})});
+ $('#cl').innerHTML=h||'<p class=mu>No courses match.</p>'}
+function newG(){const n=prompt('Group name');if(n&&n.trim()){if(!P.groups.includes(n.trim()))P.groups.push(n.trim());saveP();alert('Group created. Open a course and choose it under Group.')}}
+function setG(pid,v){if(v=='+new'){const n=prompt('New group name');if(!n||!n.trim())return refresh();v=n.trim();if(!P.groups.includes(v))P.groups.push(v)}P.meta[pid]={...P.meta[pid],g:v};saveP();refresh()}
+function ren(pid){const v=prompt('Course name',nm(pid));if(v&&v.trim()){P.meta[pid]={...P.meta[pid],name:v.trim()};saveP();refresh()}}
+function bkC(pid){const k=x=>x.split(':').pop().split('/')[0]==pid,f=o=>Object.fromEntries(Object.entries(o).filter(([x])=>k(x)));dl({learnProgress:1,pid,P:{intro:f(P.intro),cards:f(P.cards),notes:f(P.notes),susp:f(P.susp),cset:f(P.cset),meta:f(P.meta),log:P.log.filter(l=>k(l.q))}},pid+'-progress.json')}
+function vCourse(pid){view.learn=()=>vCourse(pid);const p=PK[pid],s=cstats(pid),m0=P.meta[pid]||{};let nx=null;
+ mods(pid).forEach(m=>p.concepts.filter(c=>c.moduleId==m.id).forEach(c=>{if(!nx&&!P.intro[pid+'/'+c.id])nx=pid+'/'+c.id}));
+ let h=`<p><button onclick="to(vLearn)">‹ Courses</button></p><h2>${E(nm(pid))} ${stars((P.notes['p:'+pid]||{}).r)}</h2>${p.package.description?`<p class=mu>${E(p.package.description)}</p>`:''}<div class=card><p><b>${s.pct}%</b> mastery · ${s.li}/${p.concepts.length} concepts learned · ${s.qs.length} questions · ${s.due} due now${isFinite(s.nxt)?` · next review ${s.nxt>now()?'in '+fd(s.nxt-now()):'now'}`:''}</p><div class=bar><i style="width:${s.pct}%"></i></div><p class=mu>${SN.map((n,i)=>n+' '+s.st[i]).join(' · ')}</p>${nx?`<p><button class=p onclick="ok('${nx}')">Continue learning: ${E(C[nx].name)}</button></p>`:''}<div class=row><button onclick="launch('review','${pid}')">Review</button><button onclick="launch('practice','${pid}')">Practice</button><button onclick="susp('p:${pid}')">${P.susp['p:'+pid]?'Resume':'Pause'} course</button></div></div>`
+ +`<div class=card><div class=row><button onclick="ren('${pid}')">Rename</button><button onclick="exp('${pid}')">Export package</button><button onclick="bkC('${pid}')">Back up progress</button><button onclick="edit('m','${pid}',null)">Add module</button><button onclick="del('${pid}')">Delete</button></div><label>Group<select onchange="setG('${pid}',this.value)"><option value="">None</option>${P.groups.map(g=>`<option ${m0.g==g?'selected':''}>${E(g)}</option>`).join('')}<option value="+new">New group…</option></select></label></div><div class=card>${nb('p:'+pid)}<details><summary>Review settings${P.cset[pid]?' (custom)':''}</summary>${setBox(pid)}</details></div><h3>Modules</h3>`;
+ mods(pid).forEach(m=>{const mk=pid+'/'+m.id,cs=p.concepts.filter(c=>c.moduleId==m.id),qs=s.qs.filter(q=>modOf(q)==m.id),pc=qs.length?Math.round(qs.reduce((a,q)=>a+stage(P.cards[q.key]),0)/qs.length*25):0;
+  h+=`<div class=card id="mod_${m.id}"><b>${E(m.title)}</b> ${stars((P.notes['m:'+mk]||{}).r)}${P.susp['m:'+mk]?'<span class=tag>paused</span>':''}<p class=mu>${m.summary?E(m.summary)+'<br>':''}${cs.length} concepts · ${qs.length} questions · ${pc}% mastery · ${qs.filter(q=>P.cards[q.key]&&P.cards[q.key].due<=now()&&!isSusp(q)).length} due</p><div class=bar style="margin-bottom:8px"><i style="width:${pc}%"></i></div>`
+  +cs.map(c=>{const k=pid+'/'+c.id;return`<button class=opt onclick="ok('${k}')">${P.intro[k]?'✓ ':''}${E(c.name)}<span class=tag>${SN[cst(k)]}</span>${P.susp['c:'+k]?'<span class=tag>paused</span>':''}</button>`}).join('')
+  +`<div class=row style="margin:8px 0"><button onclick="launch('review','${mk}')">Review</button><button onclick="launch('practice','${mk}')">Practice</button><button onclick="susp('m:${mk}')">${P.susp['m:'+mk]?'Resume':'Pause'}</button><button onclick="edit('c','${pid}',null,{moduleId:'${m.id}'})">Add concept</button><button onclick="edit('m','${pid}','${m.id}')">Edit</button></div>${nb('m:'+mk)}<details><summary>Review settings${P.cset[mk]?' (custom)':''}</summary>${setBox(mk)}</details></div>`});
+ $('#m').innerHTML=h}
+function vConcept(k){view.learn=()=>vConcept(k);const c=C[k],pid=c.pid,md=PK[pid].modules.find(m=>m.id==c.moduleId)||{},sec=(t,x)=>x?`<h3>${t}</h3><p class=serif>${E(x)}</p>`:'',qs=(QC[k]||[]).map(x=>Q[x]);
+ const rel=(c.relations||[]).map(r=>{const t=C[pid+'/'+r.targetId];return t?`<li>${E(r.type)}: <a href="#" onclick="ok('${t.key}');return false">${E(t.name)}</a></li>`:''}).join('');
+ $('#m').innerHTML=`<p class=mu><a href="#" onclick="oc('${pid}');return false">${E(nm(pid))}</a> › <a href="#" onclick="oc('${pid}','${md.id}');return false">${E(md.title)}</a></p><h2>${E(c.name)}${c.status&&c.status!='established'?`<span class=tag>${E(c.status)}</span>`:''}${P.susp['c:'+k]?'<span class=tag>paused</span>':''}</h2><p class=serif><b>${E(c.definition)}</b></p>${sec('Explanation',c.explanation)}${sec('Why it matters',c.whyItMatters)}${sec('Example',c.example)}${sec('Real-world use',c.application)}${sec('Analogy',c.analogy)}`
  +((c.misconceptions||[]).length?'<h3>Common misconceptions</h3><ul class=serif>'+c.misconceptions.map(x=>`<li>${E(x)}</li>`).join('')+'</ul>':'')+(rel?'<h3>Related concepts</h3><ul>'+rel+'</ul>':'')
  +((c.sources||[]).length?'<h3>Sources</h3><ul class=mu>'+c.sources.map(s=>`<li>${E(s.ref)}${s.note?' — '+E(s.note):''}</li>`).join('')+'</ul>':'')
- +`<p><button class=p onclick="intro('${k}')">${P.intro[k]?'Learned — tap to undo':`Mark as learned · adds ${n} question${n==1?'':'s'} to review`}</button></p>`}
+ +`<p class=row><button class=p onclick="intro('${k}')">${P.intro[k]?'Learned — tap to undo':`Mark as learned · adds ${qs.length} question${qs.length==1?'':'s'} to review`}</button><button onclick="susp('c:${k}')">${P.susp['c:'+k]?'Resume':'Pause'}</button><button onclick="edit('c','${pid}','${c.id}')">Edit</button></p><div class=card>${nb('c:'+k)}</div><h3>Questions (${qs.length})</h3>`
+ +qs.map(q=>`<div class=card><p>${E(q.prompt)} <span class=tag>${q.type}</span></p><p class=mu>${stat(q)}</p><div class=row><button onclick="susp('q:${q.key}')">${P.susp['q:'+q.key]?'Resume':'Suspend'}</button><button onclick="edit('q','${pid}','${q.id}')">Edit</button></div>${nb('q:'+q.key)}</div>`).join('')
+ +`<p><button onclick="edit('q','${pid}',null,{conceptIds:['${c.id}']})">Add question</button></p>`}
 function intro(k){P.intro[k]?delete P.intro[k]:P.intro[k]=now();saveP();vConcept(k)}
-// ---- Review
-function vReview(){const q=queue(),n=q.due.length+q.nw.length;
- $('#m').innerHTML=`<h2>Today</h2><div class=card><p><b>${n}</b> items ready: ${q.due.length} due, ${q.nw.length} new. About ${Math.max(1,Math.round(n*.6))} min.</p>${q.all>q.due.length?`<p class=mu>${q.all-q.due.length} more overdue items wait until tomorrow so today stays manageable.</p>`:''}<button class=p ${n?'':'disabled'} onclick="startRev()">Start review</button></div>`+(n?'':'<p class=mu>Nothing to review. Mark a concept as learned in Learn to add its questions here.</p>')}
-function startRev(){const q=queue();run(shuf(q.due.concat(q.nw)),'Review','review')}
-// ---- Practice
-function vPractice(){const a=act();if(!a.length)return $('#m').innerHTML='<h2>Practice</h2><p class=mu>Mark some concepts as learned first. Practice draws from what you have studied.</p>';
- let h='<h2>Practice</h2><button class="opt p" onclick="prac(\'mix\')">Mixed quiz · 10 questions</button><button class=opt onclick="prac(\'weak\')">Weak areas</button><h3>By module</h3>';
- for(const[pid,p]of Object.entries(PK))p.modules.forEach(m=>{const n=a.filter(q=>q.pid==pid&&C[q.ck[0]].moduleId==m.id).length;if(n)h+=`<button class=opt onclick="prac('${pid}/${m.id}')">${E(m.title)}<span class=tag>${n}</span></button>`});
+// ---- editing items (JSON editor)
+const KN={c:'concepts',q:'questions',m:'modules'},KL={c:'concept',q:'question',m:'module'};
+const TPL={m:{id:'m-new',title:'New module',summary:'',order:99},c:{id:'c-new',moduleId:'',name:'',definition:'',explanation:'',whyItMatters:'',example:'',application:'',analogy:'',misconceptions:[],relations:[],sources:[],status:'established'},q:{id:'q-new',type:'mcq',conceptIds:[],cognitiveLevel:'recall',difficulty:3,prompt:'',options:[{id:'a',text:'',misconception:''},{id:'b',text:''}],answer:'a',explanation:'',hint:''}};
+function edit(kind,pid,id,pre){const it=id?PK[pid][KN[kind]].find(x=>x.id==id):{...structuredClone(TPL[kind]),...pre};
+ $('#m').innerHTML=`<h2>${id?'Edit':'Add'} ${KL[kind]}</h2><p class=mu>Edit the JSON. Field rules are in SCHEMA.md.${id?' The id cannot change.':' Give it a new unique id.'}</p><textarea id=ed rows=18 style="font:13px/1.4 monospace">${E(JSON.stringify(it,null,1))}</textarea><div id=ee></div><div class=row><button class=p onclick="saveEd('${kind}','${pid}','${id||''}')">Save</button><button onclick="refresh()">Cancel</button>${id?`<button onclick="delEd('${kind}','${pid}','${id}')">Delete</button>`:''}</div>`;scrollTo(0,0)}
+const eerr=x=>$('#ee').innerHTML='<ul style="color:var(--no)">'+x.slice(0,10).map(e=>`<li>${E(e)}</li>`).join('')+'</ul>';
+function saveEd(kind,pid,id){let o;try{o=JSON.parse($('#ed').value)}catch(x){return eerr([x.message])}
+ if(id)o.id=id;const p=structuredClone(PK[pid]),a=p[KN[kind]],i=a.findIndex(x=>x.id==o.id);
+ if(i>=0){if(!id)return eerr(['That id already exists.']);a[i]=o}else a.push(o);
+ const r=validate({schemaVersion:'1.0',...p},null);if(r.e.length)return eerr(r.e);PK[pid]=p;saveC();index();aft(pid)}
+function delEd(kind,pid,id){if(!confirm('Delete this '+KL[kind]+'?'))return;const p=structuredClone(PK[pid]);p[KN[kind]]=p[KN[kind]].filter(x=>x.id!=id);
+ const r=validate({schemaVersion:'1.0',...p},null);if(r.e.length)return eerr(['Cannot delete while other items depend on it:',...r.e]);PK[pid]=p;saveC();index();aft(pid,1)}
+function aft(pid,del){if(cur){cur.items=cur.items.filter(x=>Q[x.key]).map(x=>Q[x.key]);if(cur.i>=cur.items.length)return fin();ask()}else{if(del)view.learn=()=>vCourse(pid);refresh()}}
+// ---- Review and Practice, scoped to a course or module
+function scopeSel(t){const s=SC[t];let o=`<option value="">All courses</option>`;for(const pid in PK){o+=`<option value="${pid}" ${s==pid?'selected':''}>${E(nm(pid))}</option>`;mods(pid).forEach(m=>o+=`<option value="${pid}/${m.id}" ${s==pid+'/'+m.id?'selected':''}>&nbsp;&nbsp;› ${E(m.title)}</option>`)}
+ return`<label>Course or module<select onchange="SC.${t}=this.value;go()">${o}</select></label>`}
+function vReview(){if(!Object.keys(PK).length)return $('#m').innerHTML=EMPTY;const s=SC.review,q=queue(s),n=q.due.length+q.nw.length;
+ let h=`<h2>Review</h2>${scopeSel('review')}<div class=card><p><b>${n}</b> items ready: ${q.due.length} due, ${q.nw.length} new.</p>${q.all>q.due.length?`<p class=mu>${q.all-q.due.length} more overdue items wait until tomorrow because of the daily limit.</p>`:''}<button class=p ${n?'':'disabled'} onclick="startRev()">Start review</button></div>`;
+ if(!n)h+='<p class=mu>Nothing to review here. Mark a concept as learned in Learn to add its questions.</p>';
+ if(!s){h+='<h3>By course</h3>';for(const pid in PK){const r=queue(pid);h+=`<button class=opt onclick="SC.review='${pid}';go()">${E(nm(pid))}<span class=tag>${r.due.length} due · ${r.nw.length} new</span></button>`}}
  $('#m').innerHTML=h}
-function prac(m){const a=act();let L;
- if(m=='weak'){const bad=q=>{const l=P.log.filter(x=>x.q==q.key).slice(-3);return l.some(x=>!x.ok)||(P.cards[q.key]&&P.cards[q.key].lapses>0)};L=shuf(a.filter(bad)).slice(0,10);if(!L.length)L=a.filter(q=>P.cards[q.key]).sort((x,y)=>rr(x,now())-rr(y,now())).slice(0,10)}
- else if(m!='mix')L=shuf(a.filter(q=>q.pid+'/'+C[q.ck[0]].moduleId==m)).slice(0,15);
- if(!L||!L.length)L=shuf(a).slice(0,10);
- run(m=='mix'?L.sort((x,y)=>x.difficulty-y.difficulty):L,m=='weak'?'Weak areas':'Practice','practice')}
+function startRev(){const q=queue(SC.review);if(q.due.length+q.nw.length)run(shuf(q.due.concat(q.nw)),'Review')}
+function vPractice(){if(!Object.keys(PK).length)return $('#m').innerHTML=EMPTY;const a=act().filter(q=>inSc(q,SC.practice));
+ $('#m').innerHTML=`<h2>Practice</h2>${scopeSel('practice')}<div class=card><p><b>${a.length}</b> questions available from concepts you have marked as learned.</p><p class=mu>Practice does not change a schedule unless the item is due.</p><div class=row><button class=p ${a.length?'':'disabled'} onclick="prac('mix')">Mixed quiz · 10</button><button ${a.length?'':'disabled'} onclick="prac('weak')">Weak areas</button></div></div>`}
+function prac(m){const a=act().filter(q=>inSc(q,SC.practice));let L;
+ if(m=='weak'){const bad=q=>P.log.filter(x=>x.q==q.key).slice(-3).some(x=>!x.ok)||(P.cards[q.key]&&P.cards[q.key].lapses>0);L=shuf(a.filter(bad)).slice(0,10);if(!L.length)L=a.filter(q=>P.cards[q.key]).sort((x,y)=>rr(x,now())-rr(y,now())).slice(0,10)}
+ if(!L||!L.length)L=shuf(a).slice(0,10);if(!L.length)return;
+ run(m=='mix'?L.sort((x,y)=>x.difficulty-y.difficulty):L,m=='weak'?'Weak areas':'Practice')}
+const crumb=(q,A)=>{const k=q.ck[0],md=PK[q.pid].modules.find(m=>m.id==modOf(q))||{};return`<p class=mu><a href="#" onclick="oc('${q.pid}');return false">${E(nm(q.pid))}</a> › <a href="#" onclick="oc('${q.pid}','${md.id}');return false">${E(md.title)}</a>${A?` › <a href="#" onclick="ok('${k}');return false">${E(C[k].name)}</a>`:''}<br>${stat(q)}</p>`};
+const tools=q=>`<div class=row style="margin:8px 0"><button onclick="suspQ()">Suspend item</button><button onclick="edit('q','${q.pid}','${q.id}')">Edit question</button></div><div class=card>${nb('q:'+q.key)}</div>`;
 // ---- Question runner
 const oT=(q,id)=>(q.options.find(o=>o.id==id)||{}).text;
 const ans=q=>q.type=='short'?q.answer:q.type=='numeric'?q.answer+(q.unit?' '+q.unit:''):q.type=='tf'?(q.answer?'True':'False'):[].concat(q.answer).map(i=>oT(q,i)).join(q.type=='order'?' → ':'; ');
-function run(items,title,back){cur={items,i:0,res:[],title,back};ask()}
+function run(items,title){cur={items,i:0,res:[],title};SES[tab]=cur;ask()}
 function ask(){const q=cur.items[cur.i];if(!q)return fin();Object.assign(cur,{q,conf:null,sel:q.type=='multi'||q.type=='order'?[]:null,hint:0,shown:0,done:0,val:'',mis:null,ok:null,opts:q.type=='tf'?[{id:'true',text:'True'},{id:'false',text:'False'}]:shuf(q.options||[])});drawQ()}
 function pick(id){const t=cur.q.type;if(cur.shown)return;if(t=='multi'||t=='order'){const i=cur.sel.indexOf(id);if(t=='multi'&&i>=0)cur.sel.splice(i,1);else if(i<0)cur.sel.push(id)}else cur.sel=id;drawQ()}
 function drawQ(){const el=$('#ans');if(el)cur.val=el.value;
  const q=cur.q,t=q.type,n=cur.items.length,A=cur.shown,D=cur.done,mo=t=='multi'||t=='order',isS=id=>mo?cur.sel.includes(id):cur.sel==id;
- let h=`<div class=row><button onclick="go()">‹ Stop</button><span class=mu>${cur.i+1} of ${n} · ${E(cur.title)}</span></div><div class=bar style="margin:10px 0"><i style="width:${cur.i/n*100}%"></i></div><div class=card>`+(q.context?`<p class="mu serif">${E(q.context)}</p>`:'')+`<p><b>${E(q.prompt)}</b></p>`;
+ let h=`<div class=row><button onclick="stop()">‹ Stop</button><span class=mu>${cur.i+1} of ${n} · ${E(cur.title)}</span></div><div class=bar style="margin:10px 0"><i style="width:${cur.i/n*100}%"></i></div><div class=card>`+(q.context?`<p class="mu serif">${E(q.context)}</p>`:'')+crumb(q,A)+`<p><b>${E(q.prompt)}</b></p>`;
  if(!A&&q.hint)h+=cur.hint?`<p class=mu>Hint: ${E(q.hint)}</p>`:'<button onclick="cur.hint=1;drawQ()">Show hint</button>';
  if(t=='numeric')h+=`<input id=ans type=text inputmode=decimal value="${E(cur.val)}" ${A?'disabled':''}>`+(q.unit?`<span class=mu>${E(q.unit)}</span>`:'');
  else if(t=='short')h+=`<textarea id=ans rows=3 ${A?'disabled':''}>${E(cur.val)}</textarea>`;
@@ -111,25 +171,25 @@ function drawQ(){const el=$('#ans');if(el)cur.val=el.value;
   else h+=cur.sel.map((id,i)=>`<div class="opt ${q.answer[i]==id?'ok':'no'}">${i+1}. ${E(oT(q,id))}</div>`).join('')}
  else{if(t=='multi')h+='<p class=mu>Select all that apply.</p>';
   h+=cur.opts.map(o=>{let c='opt';if(!A&&isS(o.id))c+=' sel';if(A){const r=t=='multi'?q.answer.includes(o.id):String(q.answer)==o.id;if(r)c+=' ok';else if(isS(o.id))c+=' no'}return`<button class="${c}" ${A?'disabled':''} onclick="pick('${o.id}')">${E(o.text)}</button>`}).join('')}
- if(!A)h+='<p class=mu style="margin:12px 0 4px">How sure are you? (optional)</p><div class=row>'+['Guessing','Fairly sure','Very sure'].map((l,i)=>`<button class="${cur.conf===i?'sel':''}" onclick="cur.conf=${cur.conf===i?'null':i};drawQ()">${l}</button>`).join('')+`</div><p><button class=p onclick="check()">${t=='short'?'Show answer':'Check'}</button></p>`;
+ if(!A)h+='<p class=mu style="margin:12px 0 4px">How sure are you? (optional)</p><div class=row>'+['Guessing','Fairly sure','Very sure'].map((l,i)=>`<button class="${cur.conf===i?'sel':''}" onclick="cur.conf=${cur.conf===i?'null':i};drawQ()">${l}<br><small class=mu>→ ${pvt(q,i)}</small></button>`).join('')+`</div><p class=mu>${pvw(q)}</p><p><button class=p onclick="check()">${t=='short'?'Show answer':'Check'}</button></p>`;
  else{if(D)h+=`<p><b style="color:var(--${cur.ok?'ok':'no'})">${cur.ok?'Correct':'Not quite'}</b></p>`;
   if(t=='short'||(D&&!cur.ok&&t!='order'))h+=`<p><b>Answer:</b> ${E(ans(q))}</p>`;
   h+=`<p class=serif>${E(q.explanation)}</p>`;
   if(D&&!cur.ok&&cur.mis)h+=`<p class=mu>Likely misconception: ${E(cur.mis)}</p>`;
   if(D&&!cur.ok&&cur.conf===2)h+='<p class=mu>You were very sure here, so this one is worth a second look.</p>';
   h+=D?`<p><button class=p onclick="cur.i++;ask()">${cur.i+1<n?'Next':'Finish'}</button></p>`:'<p>How did you do?</p><div class=row><button onclick="finish(false,1)">Missed it</button><button onclick="finish(false,2)">Partly</button><button class=p onclick="finish(true)">Got it</button></div>'}
- $('#m').innerHTML=h+'</div>'}
+ $('#m').innerHTML=h+'</div>'+tools(q)}
 function check(){const q=cur.q,t=q.type,s=cur.sel;let ok;
  if(t=='numeric'){const v=parseFloat(($('#ans').value||'').replace(',','.'));if(isNaN(v))return;cur.val=$('#ans').value;ok=Math.abs(v-q.answer)<=(q.tolerance||0)+1e-9}
  else if(t=='short'){cur.val=$('#ans').value;cur.shown=1;return drawQ()}
  else{if(!s||!s.length||(t=='order'&&s.length<q.options.length))return;ok=t=='multi'?eq([...s].sort(),[...q.answer].sort()):t=='order'?eq(s,q.answer):String(s)==String(q.answer)}
  finish(ok)}
 function finish(ok,g){const q=cur.q,t=now(),c=P.cards[q.key],sc=!c||c.due<=t;
- if(sc)P.cards[q.key]=sched(c,g||grade(ok,cur.conf),t,P.set.ret/100);
+ if(sc)P.cards[q.key]=sched(c,g||grade(ok,cur.conf),t,cfg(q).ret/100);
  const m=q.type=='mcq'&&!ok?((q.options.find(o=>o.id==cur.sel)||{}).misconception||null):null;
  P.log.push({q:q.key,t,ok:!!ok,conf:cur.conf,sc:sc?1:0,nw:c?0:1,lv:q.cognitiveLevel,ty:q.type,m});if(P.log.length>6000)P.log.splice(0,P.log.length-6000);
  Object.assign(cur,{ok,mis:m,shown:1,done:1});cur.res.push(!!ok);saveP();drawQ()}
-function fin(){const n=cur.res.length,k=cur.res.filter(Boolean).length,b=cur.back;cur=null;
+function fin(){const n=cur.res.length,k=cur.res.filter(Boolean).length,b=tab;cur=null;SES[tab]=null;
  $('#m').innerHTML=`<h2>Session complete</h2><div class=card><p><b>${k} of ${n}</b> correct.</p><p class=mu>Missed items come back sooner; the rest are spaced further out.</p><button class=p onclick="go('${b}')">Done</button></div>`}
 // ---- Progress
 function vProgress(){const L=P.log,pc=(a,b)=>b?Math.round(a/b*100)+'%':'–',cnt=[0,0,0,0,0];Object.values(Q).forEach(q=>cnt[stage(P.cards[q.key])]++);const tot=Object.keys(Q).length||1;
@@ -142,7 +202,7 @@ function vProgress(){const L=P.log,pc=(a,b)=>b?Math.round(a/b*100)+'%':'–',cnt
  h+='<div class=card><b>Confidence and correctness</b>'+['Guessing','Fairly sure','Very sure'].map((l,i)=>rowA(l,L.filter(x=>x.conf===i))).join('')+`<p class=mu>${L.filter(x=>x.conf===2&&!x.ok).length} very-sure answers were wrong.</p></div>`;
  const cm={};L.forEach(x=>{const q=Q[x.q];if(q)q.ck.forEach(k=>(cm[k]=cm[k]||[]).push(x.ok))});
  const wk=Object.entries(cm).filter(([k,a])=>a.length>=3&&C[k]).map(([k,a])=>[k,a.filter(Boolean).length/a.length,a.length]).sort((a,b)=>a[1]-b[1]).slice(0,5);
- h+='<div class=card><b>Weakest concepts</b>'+(wk.length?wk.map(([k,r,n])=>`<div class=row style="justify-content:space-between"><a href="#" onclick="vConcept('${k}');return false">${E(C[k].name)}</a><span class=mu>${Math.round(r*100)}% of ${n}</span></div>`).join(''):'<p class=mu>Appears after a few answers per concept.</p>')+'</div>';
+ h+='<div class=card><b>Weakest concepts</b>'+(wk.length?wk.map(([k,r,n])=>`<div class=row style="justify-content:space-between"><a href="#" onclick="ok('${k}');return false">${E(C[k].name)}</a><span class=mu>${Math.round(r*100)}% of ${n}</span></div>`).join(''):'<p class=mu>Appears after a few answers per concept.</p>')+'</div>';
  const mm={};L.forEach(x=>x.m&&(mm[x.m]=(mm[x.m]||0)+1));const ms=Object.entries(mm).sort((a,b)=>b[1]-a[1]).slice(0,5);
  if(ms.length)h+='<div class=card><b>Recurring misconceptions</b>'+ms.map(([m,n])=>`<p>${E(m)} <span class=mu>×${n}</span></p>`).join('')+'</div>';
  $('#m').innerHTML=h}
@@ -186,19 +246,14 @@ async function prev(){let tx=$('#t').value.trim();const f=$('#f').files[0];if(f)
 async function commit(){const up=(a,b)=>{const m=new Map(a.map(x=>[x.id,x]));b.forEach(x=>m.set(x.id,x));return[...m.values()]};
  for(const n of pending){const pid=n.package.id,ex=PK[pid]||{package:{},objectives:[],modules:[],concepts:[],questions:[]};
   PK[pid]={package:{...ex.package,...n.package},objectives:up(ex.objectives,n.objectives),modules:up(ex.modules,n.modules),concepts:up(ex.concepts,n.concepts),questions:up(ex.questions,n.questions)}}
- pending=null;await saveC();index();go('library')}
+ pending=null;await saveC();index();to(vLearn)}
 function dl(o,n){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o,null,1)],{type:'application/json'}));a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4e3)}
 const pkOut=pid=>({schemaVersion:'1.0',...PK[pid]});
 const exp=pid=>pid=='*'?dl({schemaVersion:'1.0',packages:Object.keys(PK).map(pkOut)},'learn-library.json'):dl(pkOut(pid),pid+'.json');
-async function del(pid){if(!confirm('Delete this package? Your progress is kept and returns if you import it again.'))return;delete PK[pid];await saveC();index();vLibrary()}
-async function rp(){const f=$('#rp').files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(!j.learnProgress)throw 0;P=Object.assign(structuredClone(DEF),j.P);await saveP();go('library')}catch(x){alert('That file is not a progress backup.')}}
-function setS(){const v=i=>+$(i).value||0;P.set={ret:cl(v('#s1')||90,70,97),nw:cl(v('#s2'),0,50),cap:cl(v('#s3')||30,5,200)};saveP()}
-function vLibrary(){pending=null;let h='<h2>Library</h2><div class=card><b>Import a package</b><p class=mu>Choose a .json file or paste it below. Nothing changes until you confirm. Importing a package with an existing id adds and updates items and keeps your progress.</p><input type=file id=f accept=".json,application/json"><textarea id=t rows=4 placeholder="…or paste JSON here"></textarea><button class=p onclick="prev()">Preview</button><div id=pv></div></div>';
- for(const[pid,p]of Object.entries(PK))h+=`<div class=card><b>${E(p.package.title)}</b><p class=mu>${p.modules.length} modules · ${p.concepts.length} concepts · ${p.questions.length} questions${p.package.version?' · v'+E(p.package.version):''}</p><div class=row><button onclick="exp('${pid}')">Export</button><button onclick="del('${pid}')">Delete</button></div></div>`;
- if(Object.keys(PK).length)h+='<p><button onclick="exp(\'*\')">Export whole library</button></p>';
- h+=`<div class=card><b>Settings</b><label>Retention target (%)<input type=number id=s1 value=${P.set.ret} min=70 max=97 onchange="setS()"></label><label>New items per day<input type=number id=s2 value=${P.set.nw} min=0 max=50 onchange="setS()"></label><label>Daily item limit<input type=number id=s3 value=${P.set.cap} min=5 max=200 onchange="setS()"></label></div>`
- +`<div class=card><b>Progress backup</b><p class=mu>Progress is stored in this browser only. Back it up now and then.</p><button onclick="dl({learnProgress:1,P},'learn-progress.json')">Back up progress</button><label>Restore progress<input type=file id=rp accept=".json" onchange="rp()"></label></div>`;
- $('#m').innerHTML=h}
+async function del(pid){if(!confirm('Delete this course? Your progress is kept and returns if you import it again.'))return;delete PK[pid];await saveC();index();to(vLearn)}
+async function rp(){const f=$('#rp').files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(!j.learnProgress)throw 0;
+ if(j.pid){for(const x of['intro','cards','notes','susp','cset','meta'])Object.assign(P[x],j.P[x]);P.log=P.log.filter(l=>l.q.split('/')[0]!=j.pid).concat(j.P.log||[])}else P=Object.assign(structuredClone(DEF),j.P);
+ await saveP();to(vLearn)}catch(x){alert('That file is not a progress backup.')}}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 load().then(()=>go('review')).catch(()=>{$('#m').innerHTML='<h2>Storage unavailable</h2><p class=mu>This browser blocked local storage, so progress cannot be saved. Try a regular (non-private) Chrome window.</p>'});
 </script></body></html>
